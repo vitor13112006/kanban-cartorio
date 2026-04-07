@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kanban — Cartório</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'DM Sans', sans-serif; background: #F6F7F9; color: #1A1D23; min-height: 100vh; }
+
+  .loading-screen { min-height: 100vh; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 12px; }
+  .spinner { width: 32px; height: 32px; border: 3px solid #E8EAED; border-top-color: #2563EB; border-radius: 50%; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .header { background: #fff; border-bottom: 1px solid #E8EAED; padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+  .header-left { display: flex; align-items: center; gap: 12px; }
+  .header-icon { width: 36px; height: 36px; border-radius: 10px; background: #EFF6FF; display: flex; align-items: center; justify-content: center; }
+  .header h1 { font-size: 17px; font-weight: 700; line-height: 1.2; }
+  .header .subtitle { font-size: 12px; color: #9CA3AF; }
+  .header-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+  .badge-live { font-size: 11px; font-weight: 600; color: #059669; background: #ECFDF5; border: 1px solid #A7F3D0; padding: 3px 10px; border-radius: 20px; display: inline-flex; align-items: center; gap: 5px; }
+  .badge-live .dot { width: 6px; height: 6px; border-radius: 50%; background: #059669; animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.4; } }
+  .badge-preview { font-size: 11px; font-weight: 600; color: #D97706; background: #FFFBEB; border: 1px solid #FDE68A; padding: 3px 10px; border-radius: 20px; display: inline-block; }
+
+  .search-wrap { position: relative; }
+  .search-wrap svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+  .search-input { padding: 8px 12px 8px 32px; border: 1.5px solid #E8EAED; border-radius: 8px; font-size: 13px; font-family: inherit; outline: none; width: 240px; max-width: 100%; color: #1A1D23; background: #F6F7F9; transition: border-color 0.2s; }
+  .search-input:focus { border-color: #2563EB; }
+
+  .btn-icon { background: #F6F7F9; border: 1.5px solid #E8EAED; border-radius: 8px; padding: 7px 10px; cursor: pointer; display: flex; align-items: center; color: #6B7280; transition: all 0.15s; }
+  .btn-icon:hover { border-color: #2563EB; color: #2563EB; }
+
+  .board { padding: 24px; display: flex; gap: 24px; overflow-x: auto; align-items: flex-start; justify-content: center; flex-wrap: wrap; }
+
+  .column { flex: 1; min-width: 320px; max-width: 480px; display: flex; flex-direction: column; gap: 10px; border-radius: 12px; padding: 4px; transition: all 0.2s; border: 2px dashed transparent; }
+  .column.drag-over-green { background: rgba(5,150,105,0.04); border-color: rgba(5,150,105,0.3); }
+  .column.drag-over-orange { background: rgba(217,119,6,0.04); border-color: rgba(217,119,6,0.3); }
+
+  .col-header { display: flex; align-items: center; gap: 10px; padding: 8px 8px 12px; }
+  .col-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .col-title { font-size: 14px; font-weight: 600; }
+  .col-count { font-size: 12px; font-weight: 500; color: #9CA3AF; background: #F6F7F9; padding: 2px 8px; border-radius: 10px; border: 1px solid #E8EAED; }
+
+  .col-cards { display: flex; flex-direction: column; gap: 8px; min-height: 60px; }
+  .empty-col { padding: 24px; text-align: center; color: #9CA3AF; font-size: 13px; border: 1px dashed #E8EAED; border-radius: 8px; }
+
+  .card { background: #fff; border-radius: 8px; padding: 14px 16px; border: 1px solid #E8EAED; cursor: grab; transition: all 0.2s ease; box-shadow: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04); }
+  .card:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.08); border-color: #D0D3D9; }
+  .card.dragging { opacity: 0.4; transform: scale(0.98); }
+
+  .card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
+  .card-name { font-size: 14px; font-weight: 600; flex: 1; }
+  .btn-edit { background: none; border: none; cursor: pointer; padding: 2px 4px; border-radius: 4px; color: #9CA3AF; line-height: 1; transition: color 0.15s; flex-shrink: 0; }
+  .btn-edit:hover { color: #2563EB; }
+
+  .card-fields { display: flex; flex-direction: column; gap: 5px; }
+  .card-field { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: #6B7280; line-height: 1.4; }
+  .card-field svg { flex-shrink: 0; }
+
+  .edit-input { width: 100%; padding: 4px 8px; border: 1.5px solid #DBEAFE; border-radius: 6px; font-size: 12.5px; font-family: inherit; outline: none; color: #1A1D23; background: #EFF6FF; }
+  .edit-input.name { font-size: 14px; font-weight: 600; }
+  .edit-actions { display: flex; gap: 6px; margin-top: 8px; }
+  .btn-save { flex: 1; padding: 6px; background: #059669; color: #fff; border: none; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit; }
+  .btn-cancel { flex: 1; padding: 6px; background: #F6F7F9; color: #6B7280; border: 1px solid #E8EAED; border-radius: 6px; font-size: 12px; font-weight: 500; cursor: pointer; font-family: inherit; }
+
+  .toast { position: fixed; top: 16px; right: 16px; z-index: 1000; padding: 10px 18px; border-radius: 8px; font-size: 13px; font-weight: 500; box-shadow: 0 4px 12px rgba(0,0,0,0.08); animation: slideIn 0.25s ease; }
+  .toast.success { color: #059669; background: #ECFDF5; border: 1px solid #A7F3D0; }
+  .toast.error { color: #DC2626; background: #FEF2F2; border: 1px solid #FECACA; }
+  @keyframes slideIn { from { opacity:0; transform:translateX(20px); } to { opacity:1; transform:translateX(0); } }
+
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #E8EAED; border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<div id="loading" class="loading-screen">
+  <div class="spinner"></div>
+  <span style="font-size:14px;color:#6B7280;">Carregando usuários...</span>
+</div>
+
+<div id="app" style="display:none;">
+  <div class="header">
+    <div class="header-left">
+      <div class="header-icon">
+        <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="#2563EB" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+      </div>
+      <div>
+        <h1>Kanban — Cartório</h1>
+        <span class="subtitle" id="user-count">0 usuários</span>
+      </div>
+    </div>
+    <div class="header-right">
+      <div id="status-badge"></div>
+      <div class="search-wrap">
+        <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="#9CA3AF" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+        <input class="search-input" placeholder="Buscar nome, email, CPF..." id="search" oninput="renderBoard()">
+      </div>
+      <button class="btn-icon" onclick="init()" title="Atualizar">
+        <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+      </button>
+    </div>
+  </div>
+  <div class="board">
+    <div class="column" id="col-active" ondragover="event.preventDefault();this.classList.add('drag-over-green')" ondragleave="this.classList.remove('drag-over-green')" ondrop="handleDrop(event,true);this.classList.remove('drag-over-green')">
+      <div class="col-header"><div class="col-dot" style="background:#059669"></div><span class="col-title">Ativos</span><span class="col-count" id="count-active">0</span></div>
+      <div class="col-cards" id="cards-active"></div>
+    </div>
+    <div class="column" id="col-inactive" ondragover="event.preventDefault();this.classList.add('drag-over-orange')" ondragleave="this.classList.remove('drag-over-orange')" ondrop="handleDrop(event,false);this.classList.remove('drag-over-orange')">
+      <div class="col-header"><div class="col-dot" style="background:#D97706"></div><span class="col-title">Inativos</span><span class="col-count" id="count-inactive">0</span></div>
+      <div class="col-cards" id="cards-inactive"></div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast" style="display:none;"></div>
+
+<script>
+const CONFIG={url:"https://fduqbylzyovamcvlviuf.supabase.co",key:"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZkdXFieWx6eW92YW1jdmx2aXVmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzE2MjE5ODAsImV4cCI6MjA4NzE5Nzk4MH0.mJwHJ2LFfzGFZccdQ27Gyi6h34u9ouicZHr8-PTFZg4",table:"Agente_Base_Cartorio"};
+
+const MOCK=[
+  {id:"6fc61994-858d-48b7-a94e-65528753a1c9",nome:"Victor",email:null,cpf:null,numero:"+55 12 99779-3488",ativo:true},
+  {id:"mock-002",nome:"Maria Silva",email:"maria@email.com",cpf:"123.456.789-00",numero:"+55 11 98765-4321",ativo:true},
+  {id:"mock-003",nome:"João Santos",email:"joao@email.com",cpf:"987.654.321-00",numero:"+55 21 91234-5678",ativo:false}
+];
+
+let users=[],editingId=null,isLive=false;
+
+async function supaFetch(path,opts={}){
+  const r=await fetch(CONFIG.url+"/rest/v1/"+path,{...opts,headers:{apikey:CONFIG.key,Authorization:"Bearer "+CONFIG.key,"Content-Type":"application/json",Prefer:"return=representation",...(opts.headers||{})}});
+  if(!r.ok)throw new Error(r.status);return r.json();
+}
+
+function showToast(m,t="success"){const e=document.getElementById("toast");e.textContent=m;e.className="toast "+t;e.style.display="block";setTimeout(()=>e.style.display="none",2500);}
+
+function renderBoard(){
+  const q=(document.getElementById("search").value||"").toLowerCase();
+  const f=users.filter(u=>!q||[u.nome,u.email,u.cpf,u.numero].some(v=>v&&v.toLowerCase().includes(q)));
+  const a=f.filter(u=>u.ativo!==false),i=f.filter(u=>u.ativo===false);
+  document.getElementById("count-active").textContent=a.length;
+  document.getElementById("count-inactive").textContent=i.length;
+  document.getElementById("user-count").textContent=users.length+" usuários";
+  rc("cards-active",a);rc("cards-inactive",i);
+}
+
+function rc(id,list){
+  const c=document.getElementById(id);
+  if(!list.length){c.innerHTML='<div class="empty-col">Arraste cards para cá</div>';return;}
+  c.innerHTML=list.map(u=>editingId===u.id?ec(u):vc(u)).join("");
+}
+
+const I={e:'<svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 6L2 7"/></svg>',c:'<svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h6"/></svg>',p:'<svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>'};
+
+function vc(u){
+  let f="";
+  if(u.email)f+=`<div class="card-field">${I.e}${esc(u.email)}</div>`;
+  if(u.cpf)f+=`<div class="card-field">${I.c}${esc(u.cpf)}</div>`;
+  if(u.numero)f+=`<div class="card-field">${I.p}${esc(u.numero)}</div>`;
+  return`<div class="card" draggable="true" ondragstart="onDrag(event,'${u.id}')" ondragend="this.classList.remove('dragging')"><div class="card-header"><span class="card-name">${esc(u.nome||"Sem nome")}</span><button class="btn-edit" onclick="startEdit('${u.id}')"><svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button></div><div class="card-fields">${f}</div></div>`;
+}
+
+function ec(u){
+  return`<div class="card" style="cursor:default"><div class="card-fields" style="gap:6px"><input class="edit-input name" id="ed-nome" value="${esc(u.nome||"")}"><input class="edit-input" id="ed-email" value="${esc(u.email||"")}" placeholder="Email"><input class="edit-input" id="ed-cpf" value="${esc(u.cpf||"")}" placeholder="CPF"><input class="edit-input" id="ed-numero" value="${esc(u.numero||"")}" placeholder="Telefone"><div class="edit-actions"><button class="btn-save" onclick="saveEdit('${u.id}')">Salvar</button><button class="btn-cancel" onclick="cancelEdit()">Cancelar</button></div></div></div>`;
+}
+
+function esc(s){const d=document.createElement("div");d.textContent=s;return d.innerHTML;}
+
+let dragId=null;
+function onDrag(e,id){dragId=id;e.dataTransfer.setData("text/plain",id);setTimeout(()=>e.target.classList.add("dragging"),0);}
+function handleDrop(e,s){e.preventDefault();const id=e.dataTransfer.getData("text/plain")||dragId;if(id)moveCard(id,s);document.querySelectorAll(".dragging").forEach(el=>el.classList.remove("dragging"));}
+
+async function moveCard(id,ns){
+  const u=users.find(x=>x.id===id);if(!u||u.ativo===ns)return;
+  u.ativo=ns;if(!ns)u.qndDesativou=new Date().toISOString().split("T")[0];
+  renderBoard();
+  if(!isLive){showToast((u.nome||"Usuário")+" → "+(ns?"Ativos":"Inativos")+" (preview)");return;}
+  try{const b={ativo:ns};if(!ns)b.qndDesativou=u.qndDesativou;await supaFetch(CONFIG.table+"?id=eq."+id,{method:"PATCH",body:JSON.stringify(b)});showToast((u.nome||"Usuário")+" → "+(ns?"Ativos":"Inativos"));}catch(e){showToast("Erro: "+e.message,"error");init();}
+}
+
+function startEdit(id){editingId=id;renderBoard();const el=document.getElementById("ed-nome");if(el)el.focus();}
+function cancelEdit(){editingId=null;renderBoard();}
+
+async function saveEdit(id){
+  const f={nome:document.getElementById("ed-nome").value,email:document.getElementById("ed-email").value,cpf:document.getElementById("ed-cpf").value,numero:document.getElementById("ed-numero").value};
+  const u=users.find(x=>x.id===id);if(u)Object.assign(u,f);editingId=null;renderBoard();
+  if(!isLive){showToast("Atualizado (preview)");return;}
+  try{await supaFetch(CONFIG.table+"?id=eq."+id,{method:"PATCH",body:JSON.stringify(f)});showToast("Dados atualizados");}catch(e){showToast("Erro: "+e.message,"error");init();}
+}
+
+function setupRealtime(){
+  if(!isLive)return;
+  try{const ws=new WebSocket(CONFIG.url.replace("https://","wss://")+"/realtime/v1/websocket?apikey="+CONFIG.key+"&vsn=1.0.0");let hb;
+  ws.onopen=()=>{ws.send(JSON.stringify({topic:"realtime:public:"+CONFIG.table,event:"phx_join",payload:{config:{broadcast:{self:false},presence:{key:""},postgres_changes:[{event:"*",schema:"public",table:CONFIG.table}]}},ref:"1"}));hb=setInterval(()=>ws.send(JSON.stringify({topic:"phoenix",event:"heartbeat",payload:{},ref:"hb"})),30000);};
+  ws.onmessage=evt=>{try{if(JSON.parse(evt.data).event==="postgres_changes")init();}catch{}};
+  ws.onclose=()=>{if(hb)clearInterval(hb);};}catch{}
+}
+
+async function init(){
+  document.getElementById("loading").style.display="flex";
+  document.getElementById("app").style.display="none";
+  try{
+    const d=await supaFetch(CONFIG.table+"?select=*");
+    users=Array.isArray(d)?d:[];isLive=true;
+    document.getElementById("status-badge").innerHTML='<div class="badge-live"><span class="dot"></span>Conectado</div>';
+  }catch{
+    users=MOCK;isLive=false;
+    document.getElementById("status-badge").innerHTML='<span class="badge-preview">Preview — baixe e abra no navegador para conectar</span>';
+  }
+  document.getElementById("loading").style.display="none";
+  document.getElementById("app").style.display="block";
+  renderBoard();setupRealtime();
+}
+init();
+</script>
+</body>
+</html>
